@@ -19,6 +19,7 @@ const STATE_FILE = path.join(DATA, "state.json");
 const PASS_FILE = path.join(DATA, "admin-password.txt");
 const BANK_FILE = path.join(ROOT, "data", "banco_pokemon.json");
 const DEX_FILE = path.join(ROOT, "data", "pokedex.json");
+const GAME_FILE = path.join(ROOT, "data", "dexdata.json");
 fs.mkdirSync(DATA, { recursive: true });
 
 /* ---------- contraseña de la organización ---------- */
@@ -41,6 +42,22 @@ if (fs.existsSync(STATE_FILE)) {
   state = L.initState(null, bank);
 }
 if (!state.streamKey) state.streamKey = L.code4().slice(5) + L.code4().slice(5) + L.code4().slice(5);
+/* Partidas guardadas con versiones anteriores: se completan los datos nuevos */
+if (!state.members) { state.members = {}; state.pairs.forEach(p => state.members[p.id] = [{ name: "", code: L.code4() }, { name: "", code: L.code4() }]); delete state.codes; state.sessions = {}; }
+for (const k of ["temp"]) if (!Array.isArray(state[k])) state[k] = [];
+for (const k of ["pending", "turnOverride", "ready"]) if (!state[k] || typeof state[k] !== "object") state[k] = {};
+
+/* ---------- datos de juego: movimientos, habilidades y objetos en español ---------- */
+let GAME = null;
+try { GAME = JSON.parse(fs.readFileSync(GAME_FILE, "utf8")); L.setDex(GAME); }
+catch (e) { console.error("No se pudo leer data/dexdata.json: las cartas que cambian movimientos, habilidades u objetos no funcionarán.", e.message); }
+/* Lo que necesita el navegador para mostrar listas y nombres en español (se envía una vez) */
+const META = GAME ? JSON.stringify({
+  moves: Object.fromEntries(Object.entries(GAME.moves).map(([id, m]) => [id, [m.en, m.es]])),
+  abilities: Object.fromEntries(Object.entries(GAME.abilities).map(([id, a]) => [id, [a.en, a.es]])),
+  items: Object.fromEntries(Object.entries(GAME.items).map(([id, i]) => [id, [i.en, i.es]])),
+  natures: GAME.natures, types: GAME.types,
+}) : "{}";
 
 /* ---------- imágenes y tipos (PokéAPI) ---------- */
 let DEX = {};
@@ -94,8 +111,8 @@ function payloadFor(sid, isStream) {
   const s = sessionOf(sid);
   const role = s ? s.role : (isStream ? "stream" : "public");
   return JSON.stringify({
-    you: s ? { role, pairId: s.pairId || null, name: s.name || "" } : { role: "public" },
-    state: L.publicView(state, role, s && s.pairId),
+    you: s ? { role, pairId: s.pairId || null, member: s.member ?? null, name: s.name || "" } : { role: "public" },
+    state: L.publicView(state, role, s && s.pairId, s && s.member),
   });
 }
 function broadcast() { for (const c of clients) c.res.write(`data: ${payloadFor(c.sid, c.stream)}\n\n`); }
@@ -137,6 +154,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(payloadFor(url.searchParams.get("sid") || "", !!key && key === state.streamKey));
     }
+    if (req.method === "GET" && url.pathname === "/api/dex/meta") {
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+      return res.end(META);
+    }
+    if (req.method === "GET" && url.pathname === "/api/dex/species") {
+      const sp = GAME?.species?.[L.toID(url.searchParams.get("name"))];
+      return send(res, sp ? 200 : 404, sp ? { name: sp.name, abilities: sp.abilities, moves: sp.moves } : { error: "No tengo datos de ese Pokémon." });
+    }
     if (req.method === "POST" && url.pathname === "/api/login") {
       const ip = req.socket.remoteAddress || "";
       if (tooManyFails(ip)) return send(res, 429, { error: "Demasiados intentos. Espera un minuto." });
@@ -146,16 +171,15 @@ const server = http.createServer(async (req, res) => {
       let session = null;
       if (code && code === ADMIN_PASSWORD) session = { role: "admin", name: name || "Organización" };
       else {
-        const pid = Object.keys(state.codes).find(k => state.codes[k] === code.toUpperCase());
-        if (pid) {
-          if (!name) return send(res, 400, { error: "Escribe tu nombre para que el resto sepa quién eres." });
-          session = { role: "player", pairId: pid, name };
+        for (const [pid, ms] of Object.entries(state.members || {})) {
+          const m = ms.findIndex(x => x.code === code.toUpperCase());
+          if (m >= 0) { session = { role: "player", pairId: pid, member: m, name: ms[m].name || name || `Miembro ${m + 1}` }; break; }
         }
       }
       if (!session) { loginFails.get(ip).push(Date.now()); return send(res, 401, { error: "Ese código no es válido." }); }
       const sid = crypto.randomBytes(18).toString("base64url");
       state.sessions[sid] = { ...session, at: Date.now() };
-      if (session.role === "player") state.log.push({ t: Date.now(), r: state.round, kind: "info", text: `${name} entra en ${L.pairName(state, session.pairId)}.` });
+      if (session.role === "player") state.log.push({ t: Date.now(), r: state.round, kind: "info", text: `${session.name} entra en ${L.pairName(state, session.pairId)}.` });
       state.v++; save(); broadcast();
       return send(res, 200, { sid, role: session.role, pairId: session.pairId || null });
     }
@@ -171,7 +195,7 @@ const server = http.createServer(async (req, res) => {
       const draft = L.clone(state);
       try {
         if (s.role === "admin") L.adminAction(draft, String(body.action), body.data);
-        else L.playerAction(draft, s.pairId, String(body.action), body.data);
+        else L.playerAction(draft, s.pairId, String(body.action), body.data, s.member ?? 0);
       } catch (e) {
         if (e instanceof L.GameError) return send(res, 400, { error: e.message });
         throw e;
@@ -202,8 +226,8 @@ enrich();
 server.listen(PORT, HOST, () => {
   console.log(`\n  Slowpoke League en marcha: http://localhost:${PORT}`);
   console.log(`  Contraseña de la organización: ${ADMIN_PASSWORD}`);
-  console.log(`  Códigos de las parejas:`);
-  state.pairs.forEach(p => console.log(`    ${p.name.padEnd(14)} ${state.codes[p.id]}`));
+  console.log(`  Códigos (uno por persona):`);
+  state.pairs.forEach(p => (state.members[p.id] || []).forEach((m, i) => console.log(`    ${p.name.padEnd(14)} ${(m.name || "Miembro " + (i + 1)).padEnd(14)} ${m.code}`)));
   console.log(`  Vista para OBS: http://localhost:${PORT}/?stream=${state.streamKey}#stream`);
   console.log("");
 });

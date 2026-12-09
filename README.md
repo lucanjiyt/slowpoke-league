@@ -14,6 +14,9 @@ public/logic.js        Reglas del juego y catálogo de cartas
 public/fonts/          Fuentes pixeladas (Press Start 2P y VT323, licencia OFL)
 data/banco_pokemon.json  Banco de Pokémon de ejemplo (78 sets)
 data/pokedex.json      Tabla de nombres → número de Pokédex y tipos (sacada de la PokéAPI)
+data/dexdata.json      Movimientos que aprende cada Pokémon, habilidades, objetos y naturalezas,
+                       con nombres en español e inglés (lo usan las cartas)
+tools/build-dex.cjs    Script que genera dexdata.json (solo hace falta si quieres regenerarlo)
 ```
 
 ## Ponerlo en marcha
@@ -25,7 +28,7 @@ data/pokedex.json      Tabla de nombres → número de Pokédex y tipos (sacada 
    node server.js
    ```
 
-3. La consola muestra la dirección (`http://localhost:3000`), la **contraseña de la organización** y los **códigos de cada pareja**.
+3. La consola muestra la dirección (`http://localhost:3000`), la **contraseña de la organización** y un **código por persona** (dos por pareja).
 
 Para fijar tu propia contraseña o puerto:
 
@@ -69,20 +72,21 @@ Para actualizar después: `git pull` dentro de la carpeta por SSH y reinicia el 
 
 **Organización** (entra con la contraseña en el campo de código):
 
-1. *Control → Parejas y códigos*: pon los nombres de las parejas y, si quieres, cambia los códigos. Pasa a cada pareja el suyo.
-2. *Banco*: carga los Pokémon (ver formato abajo).
+1. *Control → Parejas, miembros y códigos*: pon el nombre de cada pareja y el de sus dos miembros. Cada persona tiene su propio código; pásale a cada una el suyo.
+2. *Banco*: carga los Pokémon (ver formato abajo) y marca los **legendarios**.
 3. *Empezar draft*: se sortea el calendario y cada pareja recibe sus dos primeras opciones. En el panel ves en todo momento qué le sale a cada una.
 4. *Empezar ronda*: marca el ganador de cada combate y pulsa *Cerrar ronda y repartir cartas*.
-5. Cuando todas las parejas eligen carta, se aplican solas, de la última de la clasificación a la primera. Si alguien tarda, *Resolver ya*.
-6. **Revelación**: todas las parejas ven qué carta ha elegido cada una y qué ha pasado. En ese momento les aparece por primera vez su paste nuevo, junto a su próximo rival. Cada pareja pulsa *¡Estamos listos!*.
-7. Cuando están todas listas se activa *Empezar ronda*. Si alguien se ha quedado colgado, tienes *Dar paso igualmente*.
-8. Repite hasta la última ronda.
+5. Cuando todas las parejas han elegido carta empieza la **revelación**. Si alguien tarda, *Revelar ya* (se queda sin carta).
+6. Pulsa **Siguiente carta** para sacarlas una a una. Primero salen las defensas (Protección, Reflejo, Amuleto) y después el resto, de la primera de la clasificación a la última. Solo tú ves la lista de las que faltan. Si salta un Reflejo, la pareja que lo tenía elige a qué Pokémon le rebota el sabotaje; si tarda, tienes *Resolver el Reflejo al azar*.
+7. Al salir la última carta, cada pareja ve su paste nuevo y su próximo rival, y pulsa *¡Estamos listos!*.
+8. Cuando están todas listas se activa *Empezar ronda*. Si alguien se ha quedado colgado, tienes *Dar paso igualmente*.
+9. Repite hasta la última ronda. Con un número impar de parejas, cada ronda descansa una; también recibe cartas.
 
 Para probarlo tú solo, en cada fase aparece un recuadro **Modo prueba** con botones que juegan por las parejas que aún no lo han hecho. No lo uses el día del evento.
 
 En *Equipos* puedes editar a mano cualquier Pokémon (pegando el set en formato Showdown) para aplicar efectos que no estén en la app. Todo queda en el *Registro*.
 
-**Parejas**: entran con su código y su nombre. Los dos miembros pueden estar conectados a la vez desde dispositivos distintos y ven lo mismo. Eligen en el draft y las cartas, ven el equipo de su próximo rival y, antes de cada combate, tienen su **paste para Showdown** con todos los efectos aplicados (sin los Pokémon que estén en el banquillo esa ronda).
+**Parejas**: cada persona entra con su código. **Se turnan para elegir**: el miembro 1 hace las elecciones 1, 3 y 5 del draft y elige carta en las rondas impares; el miembro 2, el resto. Quien no tiene el turno no ve las opciones, así que tienen que hablarlo. Si uno no puede, la organización tiene un botón *Pasar turno* en cada pareja. Las parejas eligen en el draft y las cartas, ven el equipo de su próximo rival y, antes de cada combate, tienen su **paste para Showdown** con todos los efectos aplicados (sin los Pokémon que estén en el banquillo esa ronda).
 
 **Lo que no ven las parejas**: durante el draft no ven qué eligen ni qué les sale a las demás (solo cuántos llevan). Durante las cartas no ven las cartas ni las elecciones de las demás. Todo se revela cuando termina esa fase.
 
@@ -119,10 +123,15 @@ JSON, una lista de sets o `{"sets": [...]}`:
 
 - `types` es opcional y solo sirve para pintar los tipos en pantalla (en inglés).
 - Los IVs que no pongas valen 31; los EVs que no pongas valen 0.
-- Nombres de movimientos, objetos y naturalezas en inglés, como en Showdown.
+- Nombres de movimientos, objetos y naturalezas en inglés, como en Showdown. En pantalla salen en español con el inglés al lado.
+- `"legendario": true` marca un legendario. Los que no lo lleven cuentan como normales.
 - Con 8 parejas conviene tener al menos 64 sets (48 elegidos + las opciones que se están mostrando).
 
 El banco de `data/banco_pokemon.json` se carga solo la primera vez que arranca el servidor. Después se gestiona desde la pestaña *Banco*: añadir (uno o muchos), buscar, editar y borrar. No se puede borrar un Pokémon que está en un equipo o que se le está ofreciendo a alguien. Editar un Pokémon del banco no cambia los equipos que ya lo tienen: para eso está *Equipos → Editar a mano*.
+
+## Legendarios
+
+Los legendarios no salen en el draft ni en los fichajes: solo con la carta **Legendaria**, que deja elegir uno entre tres para un único combate (después vuelve al banco). Solo cuenta como legendario lo que marques tú: con la casilla *Legendario* de cada fila del banco, con *Añadir todos como legendarios* al pegar un lote, o con `"legendario": true` en el JSON. Hacen falta al menos 3 marcados para que pueda salir la carta.
 
 ## Imágenes
 
@@ -130,8 +139,10 @@ Las imágenes salen de la PokéAPI (sprites oficiales de su repositorio en GitHu
 
 ## Cartas
 
-Las cartas actuales son provisionales. El catálogo está al principio de `public/logic.js` (constante `CARDS`) y el efecto de cada una en la función `applyCard`. Para añadir una carta nueva, añádela en los dos sitios. Las probabilidades por rareza están en `WEIGHTS`: quien pierde el combate tiene más opciones de sacar cartas raras.
+Hay 34 cartas. El catálogo está al principio de `public/logic.js` (constante `CARDS`) y el efecto de cada una en `applyCard` (mejoras y ventajas), `caosChain` (caos) y `sabotageEffect` (sabotajes). Las cartas comprueban contra `data/dexdata.json` que los movimientos y habilidades elegidos son válidos para ese Pokémon. Si un Pokémon no está en Escarlata/Púrpura, usa lo que aprendía en generaciones anteriores.
+
+Para regenerar `dexdata.json` (por ejemplo, tras una actualización de Showdown): en `tools/` ejecuta `npm install @pkmn/dex @pkmn/data`, descarga los CSV de nombres de la PokéAPI (`moves.csv`, `move_names.csv`, `items.csv`, `item_names.csv`, `abilities.csv`, `ability_names.csv`, `natures.csv`, `nature_names.csv`, `types.csv`, `type_names.csv`) a una carpeta y ejecuta `node build-dex.cjs carpeta-csv ../data/dexdata.json`. Las probabilidades por rareza están en `WEIGHTS`: quien pierde el combate tiene más opciones de sacar cartas raras.
 
 ## Copias de seguridad
 
-Toda la partida está en `data/state.json`. Copia ese archivo para guardar una copia; si el servidor se reinicia, la partida continúa donde estaba y la gente sigue conectada.
+Toda la partida está en `data/state.json`. **Al actualizar desde una versión anterior** cambia el formato (ahora hay un código por persona): borra `data/state.json` antes de arrancar, o los códigos se regenerarán y tendrás que volver a ponerlos. Copia ese archivo para guardar una copia; si el servidor se reinicia, la partida continúa donde estaba y la gente sigue conectada.
