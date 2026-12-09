@@ -1,5 +1,6 @@
 /* Slowpoke League — interfaz (parejas, organización y vista stream) */
-const {TYPES,NATURES,NATURE_STATS,STATS,PHASES,RARITY_LABEL,KIND_LABEL,CARDS,NEGATIVE,CHOICE_ITEMS,teamPaste,toPaste,pairName,bankById,totalRounds,standings,currentMatches,spriteUrl,cardIconUrl,availableIds,describeChoice,effectiveTeam,pasteTeam,lastRival,mainStats,natureLowering,toID} = Logic;
+const nickOf = s => s?.nickname || s?.species || "";
+const {monLabel,TYPES,NATURES,NATURE_STATS,STATS,PHASES,RARITY_LABEL,KIND_LABEL,CARDS,NEGATIVE,CHOICE_ITEMS,teamPaste,toPaste,pairName,bankById,totalRounds,standings,currentMatches,spriteUrl,cardIconUrl,availableIds,describeChoice,effectiveTeam,pasteTeam,lastRival,mainStats,natureLowering,toID} = Logic;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hhmm = t => new Date(t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
@@ -95,7 +96,7 @@ function monCard(s, opts={}){
   const attrs = opts.act ? ` role="button" tabindex="0" data-act="${opts.act}" data-id="${esc(opts.id)}"` : "";
   const badges=[s.legend?`<span class="badge leg">LEGENDARIO · SOLO ESTE COMBATE</span>`:"", s.amuleto?`<span class="badge amu">AMULETO</span>`:"", s.benched?`<span class="badge out">BANQUILLO</span>`:""].join("");
   return `<article class="mon${opts.act?" pickable":""}${opts.selected?" selected":""}${s.benched?" out":""}${s.legend?" legend":""}"${attrs}>
-    <div class="head">${sprite(s)}<div style="min-width:0"><div class="name">${esc(s.species)}${Number(s.level)&&Number(s.level)!==100?` <span class="lv">Nv. ${s.level}</span>`:""}</div>${typeChips(s.types)}</div></div>
+    <div class="head">${sprite(s)}<div style="min-width:0"><div class="name">${esc(nickOf(s))}${Number(s.level)&&Number(s.level)!==100?` <span class="lv">Nv. ${s.level}</span>`:""}</div>${s.nickname?`<div class="small muted">${esc(s.species)}</div>`:""}${typeChips(s.types)}</div></div>
     ${badges?`<div class="badges">${badges}</div>`:""}
     ${s.tempNote?`<div class="small" style="color:var(--yellow)">${esc(s.tempNote)}</div>`:""}
     <dl><dt>Objeto</dt><dd>${esc(itemLabel(s.item))}</dd><dt>Habilidad</dt><dd>${esc(s.ability?abilityLabel(s.ability):"—")}</dd>
@@ -110,7 +111,7 @@ function rosterList(st,pid,size="xs"){
   const round=st.phase==="battle"?st.round:null;
   const team=round?effectiveTeam(st,pid,round):(st.teams?.[pid]||[]);
   if(!team.length) return `<p class="muted small">Sin Pokémon todavía.</p>`;
-  return `<div class="roster">${team.map(s=>`<div class="slot${s.legend?" leg":""}">${sprite(s,size)}<b>${esc(s.species)}</b>${s.benched?`<span class="benched">FUERA</span>`:s.legend?`<span class="small" style="color:var(--yellow)">Legendario</span>`:`<span class="small muted">${esc(itemLabel(s.item))}</span>`}</div>`).join("")}</div>`;
+  return `<div class="roster">${team.map(s=>`<div class="slot${s.legend?" leg":""}">${sprite(s,size)}<b title="${esc(s.species)}">${esc(nickOf(s))}</b>${s.benched?`<span class="benched">FUERA</span>`:s.legend?`<span class="small" style="color:var(--yellow)">Legendario</span>`:`<span class="small muted">${esc(itemLabel(s.item))}</span>`}</div>`).join("")}</div>`;
 }
 function pips(n){ return `<div class="pips" aria-label="${n} de 6">${Array.from({length:6},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div>`; }
 function cardTile(o, i, opts={}){
@@ -191,8 +192,8 @@ function combatBlock(st,pid){
   const m=(st.schedule?.[round-1]?.matches||[]).find(x=>x.a===pid||x.b===pid); const rival=m?(m.a===pid?m.b:m.a):null;
   const mine=effectiveTeam(st,pid,round), theirs=rival?effectiveTeam(st,rival,round):[];
   const notes=[];
-  const out=mine.filter(s=>s.benched).map(s=>s.species); if(out.length) notes.push(`No podéis usar a <b>${esc(out.join(", "))}</b>: está en el banquillo y ya no sale en el paste.`);
-  const leg=mine.find(s=>s.legend); if(leg) notes.push(`¡<b>${esc(leg.species)}</b> juega con vosotros este combate!`);
+  const out=mine.filter(s=>s.benched).map(monLabel); if(out.length) notes.push(`No podéis usar a <b>${esc(out.join(", "))}</b>: está en el banquillo y ya no sale en el paste.`);
+  const leg=mine.find(s=>s.legend); if(leg) notes.push(`¡<b>${esc(monLabel(leg))}</b> juega con vosotros este combate!`);
   if(mine.some(s=>/Movimientos de/.test(s.tempNote||""))) notes.push(`Lío de movimientos: dos de vuestros Pokémon llevan los movimientos cambiados este combate.`);
   const msg = !rival
     ? `<p>Esta ronda no jugáis. Aprovechad para ver los combates de las demás parejas; luego también recibiréis cartas.</p>`
@@ -244,7 +245,7 @@ function reflectBox(st,pend){
   const mine=S.you.role==="player"&&S.you.pairId===pend.reflector, myTurn=mine&&S.you.member===pend.member;
   const team=st.teams?.[pend.attacker]||[];
   if(myTurn) return `<div class="notice warn" style="display:grid;gap:12px"><h3>¡Vuestro Reflejo! Elegid a qué Pokémon de ${esc(pairName(st,pend.attacker))} le cae ${esc(CARDS[pend.card]?.name||"")}</h3>
-    <div class="grid3">${team.map(s=>s.amuleto?monCard(s,{footer:`<span class="small muted">Tiene Amuleto: no se puede elegir</span>`}):monCard(s,{footer:`<button class="btn primary" data-act="reflect" data-id="${esc(s.bankId)}" ${ui.busy?"disabled":""}>Elegir ${esc(s.species)}</button>`})).join("")}</div></div>`;
+    <div class="grid3">${team.map(s=>s.amuleto?monCard(s,{footer:`<span class="small muted">Tiene Amuleto: no se puede elegir</span>`}):monCard(s,{footer:`<button class="btn primary" data-act="reflect" data-id="${esc(s.bankId)}" ${ui.busy?"disabled":""}>Elegir ${esc(nickOf(s))}</button>`})).join("")}</div></div>`;
   return `<div class="notice warn"><b>¡Reflejo!</b> ${esc(pairName(st,pend.reflector))} está eligiendo a qué Pokémon de ${esc(pairName(st,pend.attacker))} le rebota ${esc(CARDS[pend.card]?.name||"")}${mine?` (le toca a ${esc(mName(st,pend.reflector,pend.member))})`:""}.</div>`;
 }
 function readyBar(st){
@@ -272,7 +273,7 @@ function viewPlayer(){
       <p>Tu compañero ve dos Pokémon y tiene que quedarse con uno. Tú no puedes verlos: preguntadle y decidid juntos.</p><div class="readybox">${waitBar}</div></div>`;
     else body=`<div class="panel hot"><span class="eyebrow">Draft · elección ${r} de 6</span>${turnLine(st,pid)}<h2>Elige uno de estos dos</h2>
       <p class="muted">${esc(partner)} no ve estas opciones. El que no elijas vuelve al banco.</p>
-      ${dr.offer.length?`<div class="grid2">${dr.offer.map(id=>monCard(bankById(st,id),{footer:`<button class="btn primary" data-act="pick" data-id="${esc(id)}" ${ui.busy?"disabled":""}>Elegir ${esc(bankById(st,id)?.species||"")}</button>`})).join("")}</div>`
+      ${dr.offer.length?`<div class="grid2">${dr.offer.map(id=>monCard(bankById(st,id),{footer:`<button class="btn primary" data-act="pick" data-id="${esc(id)}" ${ui.busy?"disabled":""}>Elegir ${esc(nickOf(bankById(st,id)))}</button>`})).join("")}</div>`
       :`<p class="notice warn">No quedan Pokémon disponibles en el banco. Avisad a la organización.</p>`}
       <div class="readybox">${waitBar}</div></div>`;
   }
@@ -339,8 +340,8 @@ function cardForm(st,pid,offer){
   const tTeam=st.teams[P.tpair]||[], tgt=tTeam.find(x=>x.bankId===P.tslot);
   const fields=[]; let extra="";
   for(const k of c.params){
-    if(k==="own") fields.push(sel("own", offer.card==="ladron"?"Tu Pokémon que recibe el objeto":"Tu Pokémon", team.filter(s=>!(offer.card==="amuleto"&&s.amuleto)).map(s=>[s.bankId,s.species])));
-    if(k==="own2") fields.push(sel("own2","Tu otro Pokémon",team.filter(s=>s.bankId!==P.own).map(s=>[s.bankId,`${s.species} · ${itemLabel(s.item)}`]),own?"Elige…":"Elige antes el primero"));
+    if(k==="own") fields.push(sel("own", offer.card==="ladron"?"Tu Pokémon que recibe el objeto":"Tu Pokémon", team.filter(s=>!(offer.card==="amuleto"&&s.amuleto)).map(s=>[s.bankId,monLabel(s)])));
+    if(k==="own2") fields.push(sel("own2","Tu otro Pokémon",team.filter(s=>s.bankId!==P.own).map(s=>[s.bankId,`${monLabel(s)} · ${itemLabel(s.item)}`]),own?"Elige…":"Elige antes el primero"));
     if(k==="moveSlot") fields.push(sel("moveSlot","Movimiento que olvida",(own?.moves||[]).map((m,i)=>[i,moveLabel(m)]),own?"Elige…":"Elige antes el Pokémon"));
     if(k==="move"){
       let opts=[]; let note="";
@@ -374,10 +375,10 @@ function cardForm(st,pid,offer){
     }
     if(k==="bank") extra+=`<div style="display:grid;gap:8px"><span class="eyebrow">Elige el fichaje</span><div class="grid3">${(offer.options||[]).map(id=>monCard(bankById(st,id),{act:"pickOpt",id,selected:P.bank===id})).join("")}</div></div>`;
     if(k==="legend") extra+=`<div style="display:grid;gap:8px"><span class="eyebrow">Elige tu legendario</span><div class="grid3">${(offer.options||[]).map(id=>monCard(bankById(st,id),{act:"pickLegend",id,selected:P.legend===id})).join("")}</div></div>`;
-    if(k==="out") fields.push(sel("out","Tu Pokémon que se queda fuera ese combate",team.map(s=>[s.bankId,s.species])));
+    if(k==="out") fields.push(sel("out","Tu Pokémon que se queda fuera ese combate",team.map(s=>[s.bankId,monLabel(s)])));
     if(k==="tpair") fields.push(sel("tpair",offer.card==="forzoso"?"Pareja con la que intercambias":"Pareja objetivo",st.pairs.filter(p=>p.id!==pid).map(p=>[p.id,p.name])));
-    if(k==="tslot") fields.push(sel("tslot","Pokémon objetivo",tTeam.map(s=>[s.bankId,`${s.species} · ${itemLabel(s.item)}${s.amuleto?" · Amuleto":""}`, s.amuleto||(offer.card==="bloqueo"&&CHOICE_ITEMS.includes(s.item))]),P.tpair?"Elige…":"Elige antes la pareja"));
-    if(k==="tslot2") fields.push(sel("tslot2","Segundo Pokémon",tTeam.filter(s=>s.bankId!==P.tslot).map(s=>[s.bankId,s.species+(s.amuleto?" · Amuleto":""),s.amuleto]),tgt?"Elige…":"Elige antes el primero"));
+    if(k==="tslot") fields.push(sel("tslot","Pokémon objetivo",tTeam.map(s=>[s.bankId,`${monLabel(s)} · ${itemLabel(s.item)}${s.amuleto?" · Amuleto":""}`, s.amuleto||(offer.card==="bloqueo"&&CHOICE_ITEMS.includes(s.item))]),P.tpair?"Elige…":"Elige antes la pareja"));
+    if(k==="tslot2") fields.push(sel("tslot2","Segundo Pokémon",tTeam.filter(s=>s.bankId!==P.tslot).map(s=>[s.bankId,monLabel(s)+(s.amuleto?" · Amuleto":""),s.amuleto]),tgt?"Elige…":"Elige antes el primero"));
     if(k==="tmove") fields.push(sel("tmove","Movimiento que pierde",(tgt?.moves||[]).map((m,i)=>[i,moveLabel(m)]),tgt?"Elige…":"Elige antes el Pokémon"));
     if(k==="choiceItem") fields.push(sel("choiceItem","Objeto Elección",CHOICE_ITEMS.map(x=>[x,itemLabel(x)])));
   }
@@ -439,7 +440,7 @@ function adminControl(st){
     phase=`<div class="panel hot"><span class="eyebrow">Draft · elección ${r} de 6 · ${done}/${st.pairs.length} han elegido</span><h2>Lo que le está saliendo a cada pareja</h2>
       <div class="grid3">${st.pairs.map(p=>{ const t=st.teams[p.id]||[]; const o=st.draft[p.id]?.offer||[]; const picked=t.length>=r;
         return `<div class="mon"><div class="row between"><h3>${esc(p.name)}</h3>${pips(t.length)}</div>
-        ${picked?`<span class="small" style="color:var(--green)">Ha elegido a ${esc(t[t.length-1]?.species||"")}</span>`:`<div class="row" style="gap:4px">${o.map(id=>{const b=bankById(st,id);return `<span class="row" style="gap:2px">${sprite(b,"sm")}<span class="small">${esc(b?.species||id)}</span></span>`;}).join(`<span class="muted small">o</span>`)||"—"}</div>
+        ${picked?`<span class="small" style="color:var(--green)">Ha elegido a ${esc(monLabel(t[t.length-1]))}</span>`:`<div class="row" style="gap:4px">${o.map(id=>{const b=bankById(st,id);return `<span class="row" style="gap:2px">${sprite(b,"sm")}<span class="small">${esc(monLabel(b)||id)}</span></span>`;}).join(`<span class="muted small">o</span>`)||"—"}</div>
         <div class="row">${turnAdmin(st,p,dis)}</div>`}
         <div class="row" style="gap:0">${t.map(s=>sprite(s,"xs")).join("")}</div>
         ${picked?"":`<button class="btn sm" data-act="reroll" data-p="${p.id}" ${dis}>Volver a sortear</button>`}</div>`; }).join("")}</div>
@@ -506,15 +507,15 @@ function adminBank(st){
   const freeIds=new Set([...availableIds(st),...Logic.availableLegends(st)]);
   const q=ui.bankQ.trim().toLowerCase();
   const legN=sets.filter(s=>s.legendario).length;
-  const shown=sets.filter(s=>(!q||s.species.toLowerCase().includes(q)||(s.item||"").toLowerCase().includes(q)) && (ui.bankF==="all"||(ui.bankF==="leg")===!!s.legendario));
+  const shown=sets.filter(s=>(!q||s.species.toLowerCase().includes(q)||(s.nickname||"").toLowerCase().includes(q)||(s.item||"").toLowerCase().includes(q)) && (ui.bankF==="all"||(ui.bankF==="leg")===!!s.legendario));
   const row=s=>{
     const status = owner[s.id] ? `<span style="color:var(--pink)">${esc(owner[s.id])}</span>` : freeIds.has(s.id) ? `<span class="muted">Libre</span>` : `<span style="color:var(--orange)">En uso</span>`;
     if(ui.bankEdit===s.id) return `<tr><td colspan="5"><div style="display:grid;gap:10px">
-      <span class="eyebrow">Editando ${esc(s.species)}</span>
+      <span class="eyebrow">Editando ${esc(monLabel(s))}</span>
       <textarea id="bankEditText" rows="9">${esc(toPaste(s))}</textarea>
       <p class="small muted">Formato de Showdown. Si cambias de especie, la imagen y los tipos se actualizan solos. Los equipos que ya tienen este Pokémon no cambian.</p>
       <div class="row"><button class="btn sm primary" data-act="bankSave" data-id="${esc(s.id)}">Guardar</button><button class="btn sm" data-act="bankCancel">Cancelar</button></div></div></td></tr>`;
-    return `<tr${s.legendario?' class="legrow"':""}><td style="width:60px">${sprite(s,"sm")}</td><td><b style="font-weight:400;font-size:21px">${esc(s.species)}</b><br><span class="small muted">${esc(itemLabel(s.item))} · ${esc((s.moves||[]).map(moveEs).join(", "))}</span></td>
+    return `<tr${s.legendario?' class="legrow"':""}><td style="width:60px">${sprite(s,"sm")}</td><td><b style="font-weight:400;font-size:21px">${esc(nickOf(s))}</b>${s.nickname?` <span class="small muted">${esc(s.species)}</span>`:""}<br><span class="small muted">${esc(itemLabel(s.item))} · ${esc((s.moves||[]).map(moveEs).join(", "))}</span></td>
       <td><label class="legchk"><input type="checkbox" data-legend="${esc(s.id)}" ${s.legendario?"checked":""} ${freeIds.has(s.id)?"":"disabled"}> Legendario</label></td>
       <td class="small">${status}</td>
       <td style="white-space:nowrap">${ui.bankDel===s.id
@@ -547,7 +548,7 @@ function viewStream(){
   if(st.phase==="draft") centre=`<div class="panel hot"><span class="eyebrow">Draft en directo · elección ${st.draftRound||1} de 6</span>
     <div style="display:grid">${st.pairs.map(p=>{ const t=st.teams[p.id]||[]; const n=st.progress?.[p.id]??t.length; const o=st.draft?.[p.id]?.offer||[];
       return `<div class="offer-pair"><div class="row between"><h3>${esc(p.name)} <span class="small muted">· elige ${esc(mName(st,p.id,st.turn?.[p.id]??0))}</span></h3>${pips(n)}</div>
-      ${n<6&&o.length?`<div class="opts">${o.map(id=>{const b=bankById(st,id);return `${sprite(b,"sm")}<span>${esc(b?.species||"")}</span>`;}).join(`<span class="or">O</span>`)}</div>`:n>=6?`<span class="small" style="color:var(--green)">Equipo completo</span>`:""}</div>`; }).join("")}</div></div>`;
+      ${n<6&&o.length?`<div class="opts">${o.map(id=>{const b=bankById(st,id);return `${sprite(b,"sm")}<span>${esc(monLabel(b))}</span>`;}).join(`<span class="or">O</span>`)}</div>`:n>=6?`<span class="small" style="color:var(--green)">Equipo completo</span>`:""}</div>`; }).join("")}</div></div>`;
   else if(st.phase==="cards") centre=`<div class="panel hot"><span class="eyebrow">Cartas de la ronda ${st.round}</span>
     <div class="scards">${st.pairs.map(p=>{ const ch=st.cardChoices[p.id]||{};
       return `<div class="scards-pair"><div class="row between"><h3>${esc(p.name)}</h3><span class="ready-pill${ch.done?" on":""}">${ch.done?"ELEGIDA":"…"}</span></div>

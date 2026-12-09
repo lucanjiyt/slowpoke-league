@@ -83,7 +83,7 @@
   /* ---------- formato Showdown ---------- */
   function toPaste(s){
     const L=[];
-    L.push(`${s.species}${s.item?` @ ${s.item}`:""}`);
+    L.push(`${s.nickname?`${s.nickname} (${s.species})`:s.species}${s.item?` @ ${s.item}`:""}`);
     if(s.ability) L.push(`Ability: ${s.ability}`);
     if(s.level && Number(s.level)!==100) L.push(`Level: ${s.level}`);
     if(s.teraType) L.push(`Tera Type: ${s.teraType}`);
@@ -110,7 +110,8 @@
       const m=first.match(/^(.*)\(([^()]+)\)\s*$/);
       const species=(m?m[2]:first).trim();
       if(!species) continue;
-      const s={species,item,ability:"",nature:"",level:100,teraType:"",evs:{},ivs:{},moves:[]};
+      const nick=m?m[1].trim():"";
+      const s={species,...(nick&&nick!==species?{nickname:nick.slice(0,24)}:{}),item,ability:"",nature:"",level:100,teraType:"",evs:{},ivs:{},moves:[]};
       STATS.forEach(([k])=>{s.evs[k]=0;s.ivs[k]=31;});
       const statOf=l=>{const f=STATS.find(([,x])=>x.toLowerCase()===String(l).toLowerCase());return f&&f[0];};
       for(const l of lines.slice(1)){
@@ -135,6 +136,7 @@
       evs:{},ivs:{},moves:Array.isArray(raw.moves)?raw.moves.slice(0,4):[]};
     STATS.forEach(([k])=>{s.evs[k]=Number(raw.evs?.[k]||0); s.ivs[k]=raw.ivs?.[k]===undefined?31:Number(raw.ivs[k]);});
     if(raw.legendario===true||raw.legendary===true) s.legendario=true;
+    const nick=String(raw.nickname||raw.mote||"").trim(); if(nick&&nick!==s.species) s.nickname=nick.slice(0,24);
     if(raw.id) s.id=slug(raw.id);
     return s;
   }
@@ -191,6 +193,7 @@
       temp:[], pending:{}, turnOverride:{}, reveal:null, ready:{}, log:[]};
   }
   const pairName = (st,id) => (st.pairs.find(p=>p.id===id)||{}).name || id;
+  const monLabel = s => !s ? "" : s.nickname ? `${s.nickname} (${s.species})` : s.species;
   const memberName = (st,pid,m) => st.members?.[pid]?.[m]?.name || `Miembro ${m+1}`;
   const bankById = (st,id) => (st.bank||[]).find(s=>s.id===id);
   /* 8 parejas = 7 rondas; 5 parejas = 5 rondas (cada pareja descansa una) */
@@ -895,7 +898,7 @@
   }
 
   const api = {TYPES,NATURES,NATURE_STATS,STATS,PHASES,RARITY_LABEL,KIND_LABEL,CARDS,DEFENSE,NEGATIVE,WEIGHTS,CHOICE_ITEMS,GameError,
-    clone,slug,toID,code4,setDex,dexKey,resolveDex,enrichSets,spriteUrl,cardIconUrl,toPaste,teamPaste,parsePaste,normalizeSet,parseBankText,assignIds,
+    monLabel,clone,slug,toID,code4,setDex,dexKey,resolveDex,enrichSets,spriteUrl,cardIconUrl,toPaste,teamPaste,parsePaste,normalizeSet,parseBankText,assignIds,
     initState,pairName,memberName,bankById,totalRounds,availableIds,availableLegends,drawN,standings,cardOrder,roundRobin,currentMatches,findMon,
     playsIn,nextPlayRound,lastRival,effectiveTeam,pasteTeam,tempOutFor,chooser,dealCards,applyCard,startReveal,revealNext,describeChoice,
     mainStats,natureLowering,validEvs,rivalMoveIds,simChoose,playerAction,adminAction,publicView};

@@ -92,6 +92,8 @@ En *Equipos* puedes editar a mano cualquier Pokémon (pegando el set en formato 
 
 **Stream**: en *Control* tienes el **enlace para OBS**, con una clave secreta. Ponlo como fuente de navegador a 1920×1080. Con ese enlace se ve todo en directo, también lo que elige cada pareja, así que no se lo pases a los participantes. La consola también lo muestra al arrancar. Si alguien abre `/#stream` sin la clave, solo ve lo que ya es público.
 
+**Overlay para los directos de los participantes**: en *Control → Overlays* (y en la pantalla de cada participante) está el enlace de cada persona, tipo `/overlay.html?pareja=p1&miembro=1`. Se pone en OBS como fuente de navegador de 1920×1080 encima de todo; debajo, la captura en x 32, y 104 (1408×792) y la cámara en x 1472, y 104 (416×234). Añadiendo `&guia=1` se ven los huecos marcados. Muestra nombre, pareja, equipo, posición, récord y rival, solo con información pública (en el draft no enseña qué se ha elegido).
+
 Ojo: si emitís el draft en directo con todo visible, una pareja que esté viendo el stream podría enterarse de lo que eligen las demás. Si os preocupa, poned un retraso en el stream o no mostréis el stream mientras dura el draft.
 
 En Showdown jugad en un formato **Custom Game** de la generación que uséis, porque las cartas pueden dar movimientos u objetos que el validador normal rechazaría.
@@ -124,6 +126,7 @@ JSON, una lista de sets o `{"sets": [...]}`:
 - `types` es opcional y solo sirve para pintar los tipos en pantalla (en inglés).
 - Los IVs que no pongas valen 31; los EVs que no pongas valen 0.
 - Nombres de movimientos, objetos y naturalezas en inglés, como en Showdown. En pantalla salen en español con el inglés al lado.
+- Los **motes** se respetan: en Showdown, `Pancho (Slowbro-Galar) @ Leftovers`; en JSON, `"nickname": "Pancho"`. Salen en la app, en el overlay y en el paste.
 - `"legendario": true` marca un legendario. Los que no lo lleven cuentan como normales.
 - Con 8 parejas conviene tener al menos 64 sets (48 elegidos + las opciones que se están mostrando).
 

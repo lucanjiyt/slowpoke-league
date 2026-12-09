@@ -62,6 +62,7 @@ body.guia .guide{display:grid}
 .slot{position:relative;display:flex;align-items:center;gap:2px;border:3px solid var(--line);background:var(--panel-2);padding:0 8px 0 0;min-width:0;overflow:hidden}
 .slot img{flex:none;width:92px;height:92px;image-rendering:pixelated;object-fit:contain;margin-left:-6px}
 .slot .nm{font-size:26px;line-height:.95;min-width:0;overflow-wrap:break-word;hyphens:auto}
+.slot .nm small{display:block;font-size:19px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slot.empty,.slot.hidden{justify-content:center;gap:14px;padding:0}
 .slot.empty{border-style:dashed;background:transparent}
 .slot.empty .nm{color:var(--line-hi)}
@@ -189,7 +190,8 @@ function render(st){
     const anim = prev && prev !== key && i === n-1 ? " new" : "";
     if(s){
       const url = Logic.spriteUrl(s.dex);
-      html.push(`<div class="slot${s.benched?" out":""}${s.legend?" leg":""}${anim}">${s.benched?`<span class="tagx" style="--c:var(--red)">FUERA</span>`:s.legend?`<span class="tagx" style="--c:var(--yellow)">LEGEND.</span>`:""}${url?`<img src="${url}" alt="">`:"<span></span>"}<span class="nm" style="${s.species.length>12?"font-size:20px":s.species.length>9?"font-size:23px":""}">${esc(s.species)}</span></div>`);
+      html.push(`<div class="slot${s.benched?" out":""}${s.legend?" leg":""}${anim}">${s.benched?`<span class="tagx" style="--c:var(--red)">FUERA</span>`:s.legend?`<span class="tagx" style="--c:var(--yellow)">LEGEND.</span>`:""}${url?`<img src="${url}" alt="">`:"<span></span>"}${(()=>{ const nm=s.nickname||s.species; const fsz=nm.length>12?"font-size:20px":nm.length>9?"font-size:23px":"";
+        return `<span class="nm" style="${fsz}">${esc(nm)}${s.nickname?`<small>${esc(s.species)}</small>`:""}</span>`; })()}</div>`);
     } else if(i < n){
       html.push(`<div class="slot hidden${anim}"><span class="q">?</span><span class="nm" style="color:var(--cyan)">Elegido</span></div>`);
     } else {
