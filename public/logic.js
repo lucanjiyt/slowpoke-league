@@ -303,11 +303,18 @@
     if(NEGATIVE.has(CARDS[key].kind)&&key!=="ruleta"&&key!=="mercadillo"&&key!=="rotacion") return st.pairs.length>1;
     return true;
   }
+  /* Para dar variedad se evitan (si se puede) las cartas que ya tiene otra pareja esta ronda
+     y las que esta pareja recibió la ronda anterior. Si no queda ninguna de esa rareza, se permiten. */
   function makeOffers(st,pid,n,loser,exclude){
     const offers=[]; let guard=0;
+    const avoid=new Set(st.prevOffers?.[pid]||[]);
+    Object.entries(st.cardOffers||{}).forEach(([p,list])=>{ if(p!==pid) (list||[]).forEach(o=>avoid.add(o.card)); });
     while(offers.length<n && guard++<200){
       const rar=drawRarity(loser);
-      const pool=Object.keys(CARDS).filter(k=>CARDS[k].rarity===rar && !offers.some(o=>o.card===k) && !(exclude||[]).includes(k) && cardPossible(st,pid,k));
+      const base=Object.keys(CARDS).filter(k=>CARDS[k].rarity===rar && !offers.some(o=>o.card===k) && !(exclude||[]).includes(k) && cardPossible(st,pid,k));
+      const fresh=base.filter(k=>!avoid.has(k));
+      if(!fresh.length && guard<120) continue;          /* prueba otra rareza antes de repetir */
+      const pool=fresh.length?fresh:base;
       if(!pool.length) continue;
       const card=pick(pool); const o={card};
       if(card==="fichaje"){ o.options=drawN(st,3); if(!o.options.length) continue; }
@@ -319,6 +326,7 @@
   function dealCards(st){
     const res=st.results["r"+st.round]||{}; const losers=new Set(), played=new Set();
     currentMatches(st).forEach((m,i)=>{ played.add(m.a); played.add(m.b); const w=res[i]; if(w) losers.add(w===m.a?m.b:m.a); });
+    st.prevOffers={}; Object.entries(st.cardOffers||{}).forEach(([p,list])=>st.prevOffers[p]=(list||[]).map(o=>o.card));
     st.cardOffers={}; st.cardChoices={};
     for(const p of shuffle(st.pairs.slice())){
       const pend=st.pending[p.id]=st.pending[p.id]||{};
@@ -626,8 +634,8 @@
       const who = member ?? chooser(st,pid);
       if(o.card==="reroll"){
         if(ch.list.length) fail("El Reroll solo se puede elegir como primera carta.");
-        const n=(st.cardOffers[pid]||[]).length;
-        st.cardOffers[pid]=[]; st.cardOffers[pid]=makeOffers(st,pid,n,false,["reroll"]);
+        const n=(st.cardOffers[pid]||[]).length, old=(st.cardOffers[pid]||[]).map(x=>x.card);
+        st.cardOffers[pid]=[]; st.cardOffers[pid]=makeOffers(st,pid,n,false,["reroll",...old]);
         addLog(st,"carta",`${pairName(st,pid)} usa un Reroll y recibe cartas nuevas.`, pid);
         return;
       }
@@ -857,7 +865,7 @@
      pareja: solo ve las opciones del draft y las cartas quien tiene el turno; durante el draft y las
      cartas no ve nada de las demás parejas; el rival de la ronda siguiente no se envía hasta la revelación. */
   function publicView(st, role, pairId, member){
-    const v=clone(st); delete v.members; delete v.sessions; delete v.streamKey;
+    const v=clone(st); delete v.members; delete v.sessions; delete v.streamKey; delete v.prevOffers;
     v.players={}; Object.entries(st.sessions||{}).forEach(([sid,s])=>{ if(s.role==="player") (v.players[s.pairId]=v.players[s.pairId]||[]).push({sid:role==="admin"?sid:undefined,name:s.name,member:s.member}); });
     v.memberNames={}; st.pairs.forEach(p=>v.memberNames[p.id]=[0,1].map(i=>memberName(st,p.id,i)));
     v.turn={}; st.pairs.forEach(p=>v.turn[p.id]=chooser(st,p.id));

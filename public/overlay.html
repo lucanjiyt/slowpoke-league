@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Overlay · Slowpoke League</title>
+<!--
+  Overlay para OBS, conectado a la liga en directo.
+  Enlace:  https://TU-WEB/overlay.html?pareja=p1&miembro=1     (miembro 1 o 2)
+  Opcional: &guia=1 para ver los huecos marcados al colocar captura y cámara.
+  Solo usa la información pública: durante el draft no enseña qué Pokémon habéis elegido.
+-->
+<style>
+@font-face{font-family:"Press Start 2P";src:url("fonts/press-start-2p.woff2") format("woff2")}
+@font-face{font-family:"VT323";src:url("fonts/vt323.woff2") format("woff2")}
+:root{
+  --bg:#0c0920; --panel:#171238; --panel-2:#211a4d; --line:#3a2f86; --line-hi:#5a4bc4;
+  --ink:#f3eeff; --muted:#9d93cf; --pink:#ff6fae; --cyan:#4fe6ff; --yellow:#ffd23f; --green:#5dff9a; --red:#ff4d6d;
+  --px:"Press Start 2P","Courier New",monospace; --vt:"VT323","Courier New",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;color:var(--ink);font-family:var(--vt)}
+#frame{position:absolute;inset:0}
+.abs{position:absolute}
+
+.hole{position:absolute;border:4px solid var(--c);box-shadow:0 0 0 4px var(--bg),0 0 0 8px rgba(255,255,255,.06),0 0 28px color-mix(in srgb,var(--c) 45%,transparent),inset 0 0 22px color-mix(in srgb,var(--c) 30%,transparent)}
+.hole::before,.hole::after{content:"";position:absolute;width:26px;height:26px;border:6px solid var(--c)}
+.hole::before{left:-14px;top:-14px;border-right:0;border-bottom:0}
+.hole::after{right:-14px;bottom:-14px;border-left:0;border-top:0}
+.tab{position:absolute;top:-34px;left:18px;height:26px;padding:0 12px;display:flex;align-items:center;background:var(--c);color:#14092b;font:10px var(--px);letter-spacing:.08em}
+.tab.r{left:auto;right:18px}
+.guide{display:none;position:absolute;inset:0;place-content:center;text-align:center;gap:10px;font:16px var(--px);color:var(--c);
+  background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--c) 22%,transparent) 0 18px,transparent 18px 36px),rgba(12,9,32,.92)}
+.guide small{font:28px var(--vt);color:var(--ink)}
+body.guia .guide{display:grid}
+
+.logo{font:28px var(--px);color:var(--pink);text-shadow:3px 3px 0 #5a1236,0 0 18px rgba(255,111,174,.45)}
+.logo span{color:var(--yellow);text-shadow:3px 3px 0 #5a420a,0 0 18px rgba(255,210,63,.4)}
+.pill{display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;border:3px solid var(--c,var(--cyan));color:var(--c,var(--cyan));font:12px var(--px);letter-spacing:.08em;white-space:nowrap;background:color-mix(in srgb,var(--c,var(--cyan)) 7%,transparent)}
+.dot{width:12px;height:12px;background:var(--red);box-shadow:0 0 10px var(--red);animation:blink 1.4s steps(1) infinite}
+.dot.off{background:var(--muted);box-shadow:none;animation:none}
+@keyframes blink{50%{opacity:.15}}
+
+.plate{background:var(--panel);border:4px solid var(--line-hi);box-shadow:6px 6px 0 #05030f;padding:20px 22px;display:grid;gap:10px;align-content:start}
+.eyebrow{font:10px var(--px);letter-spacing:.12em;color:var(--pink)}
+.who{font:24px var(--px);line-height:1.35;color:var(--yellow);text-shadow:3px 3px 0 #5a420a;word-break:break-word}
+.pair{font-size:30px;line-height:1}
+.pair b{color:var(--cyan);font-weight:400}
+.rows{display:grid;gap:14px;margin-top:6px}
+.row{display:flex;justify-content:space-between;gap:12px;font-size:32px;line-height:1;border-bottom:2px dashed var(--line);padding-bottom:12px}
+.row:last-child{border-bottom:0;padding-bottom:0}
+.row span{color:var(--muted)}
+.row b{font-weight:400;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.handle{background:var(--panel);border:4px solid var(--yellow);box-shadow:6px 6px 0 #05030f;display:grid;align-content:center;gap:10px;padding:0 22px}
+.handle b{font:16px var(--px);color:var(--yellow);font-weight:400}
+.handle span{font-size:26px;color:var(--muted);line-height:1}
+
+/* equipo */
+.team{background:var(--panel);border:4px solid var(--line-hi);box-shadow:6px 6px 0 #05030f;display:flex;align-items:stretch}
+.team .lab{flex:none;width:96px;display:grid;place-content:center;background:var(--pink);color:#2a0717;font:12px var(--px);letter-spacing:.08em;writing-mode:vertical-rl;transform:rotate(180deg)}
+.slots{flex:1;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:10px 12px}
+.slot{position:relative;display:flex;align-items:center;gap:2px;border:3px solid var(--line);background:var(--panel-2);padding:0 8px 0 0;min-width:0;overflow:hidden}
+.slot img{flex:none;width:92px;height:92px;image-rendering:pixelated;object-fit:contain;margin-left:-6px}
+.slot .nm{font-size:26px;line-height:.95;min-width:0;overflow-wrap:break-word;hyphens:auto}
+.slot.empty,.slot.hidden{justify-content:center;gap:14px;padding:0}
+.slot.empty{border-style:dashed;background:transparent}
+.slot.empty .nm{color:var(--line-hi)}
+.slot.hidden{border-color:var(--cyan)}
+.slot.hidden .q{font:30px var(--px);color:var(--cyan);text-shadow:3px 3px 0 #0b3a46;align-self:center}
+.slot.out img{filter:grayscale(1) brightness(.5)}
+.slot.out .nm{color:var(--muted);text-decoration:line-through}
+.slot.leg{border-color:var(--yellow);box-shadow:inset 0 0 18px rgba(255,210,63,.25)}
+.tagx{position:absolute;top:6px;left:6px;font:8px var(--px);padding:4px 5px;background:var(--c);color:#14092b}
+.new{animation:pop .6s steps(4)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.warn{position:absolute;left:32px;top:420px;width:1408px;text-align:center;font:16px var(--px);color:var(--yellow);line-height:1.8;display:none}
+body.guia .warn.show,.warn.show{display:block}
+@media (prefers-reduced-motion:reduce){.dot,.new{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="frame" width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+    <defs>
+      <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="rgba(90,75,196,.16)" stroke-width="1"/></pattern>
+      <pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="rgba(0,0,0,.22)"/></pattern>
+      <radialGradient id="glow" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#2a1b5e"/><stop offset="1" stop-color="#0c0920"/></radialGradient>
+      <path id="cut" fill-rule="evenodd" d="M0 0H1920V1080H0Z M32 104H1440V896H32Z M1472 104H1888V338H1472Z"/>
+    </defs>
+    <use href="#cut" fill="url(#glow)"/><use href="#cut" fill="url(#grid)"/><use href="#cut" fill="url(#scan)"/>
+  </svg>
+
+  <div class="abs logo" style="left:32px;top:30px">SLOWPOKE <span>LEAGUE</span></div>
+  <div class="abs" style="left:560px;top:22px;display:flex;gap:14px">
+    <div class="pill"><i class="dot" id="dot"></i><span id="live">EN DIRECTO</span></div>
+    <div class="pill" style="--c:var(--pink)" id="fase">—</div>
+  </div>
+  <div class="abs" style="right:32px;top:22px"><div class="pill" style="--c:var(--yellow)">GEN 9 · DOBLES 4V4</div></div>
+
+  <div class="hole" style="--c:var(--pink);left:32px;top:104px;width:1408px;height:792px">
+    <div class="tab">▶ PARTIDA</div>
+    <div class="guide">CAPTURA DE PANTALLA<small>x 32 · y 104 · 1408 × 792</small><small>(la app o Showdown)</small></div>
+  </div>
+  <div class="warn" id="warn"></div>
+  <div class="hole" style="--c:var(--cyan);left:1472px;top:104px;width:416px;height:234px">
+    <div class="tab r">● CAM</div>
+    <div class="guide" style="font-size:12px">CÁMARA<small>x 1472 · y 104<br>416 × 234</small></div>
+  </div>
+
+  <div class="abs" style="left:1472px;top:362px;width:416px;height:534px;display:flex;flex-direction:column;gap:18px">
+    <div class="plate">
+      <div class="eyebrow">JUGADOR</div>
+      <div class="who" id="nombre">—</div>
+      <div class="pair">de <b id="pareja">—</b></div>
+      <div class="pair" style="font-size:26px;color:var(--muted)" id="companero"></div>
+    </div>
+    <div class="plate" style="flex:1;min-height:0">
+      <div class="eyebrow">LA LIGA</div>
+      <div class="rows" id="datos"></div>
+    </div>
+  </div>
+
+  <div class="abs team" style="left:32px;top:924px;width:1408px;height:124px">
+    <div class="lab">EQUIPO</div>
+    <div class="slots" id="slots"></div>
+  </div>
+  <div class="abs handle" style="left:1472px;top:924px;width:416px;height:124px">
+    <b>#SlowpokeLeague</b><span>Organiza Vyerus</span>
+  </div>
+</div>
+
+<script src="logic.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const PID = q.get("pareja") || "";
+const MEM = Math.max(0, Math.min(1, (parseInt(q.get("miembro"), 10) || 1) - 1));
+document.body.classList.toggle("guia", q.has("guia") && q.get("guia") !== "0");
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function fit(){ const s = Math.min(innerWidth/1920, innerHeight/1080); $("stage").style.transform = `scale(${s})`; }
+addEventListener("resize", fit); fit();
+
+function shrink(el, start, min, maxH){ let f=start; el.style.fontSize=f+"px"; while(el.scrollHeight>maxH && f>min){ f-=2; el.style.fontSize=f+"px"; } }
+
+let lastTeam = "";
+function render(st){
+  const pair = st.pairs.find(p => p.id === PID);
+  if(!pair){
+    $("warn").innerHTML = PID ? `No existe la pareja «${esc(PID)}».<br>Revisa el enlace del overlay.` : `Falta la pareja en el enlace.<br>Ejemplo: overlay.html?pareja=p1&miembro=1`;
+    $("warn").classList.add("show"); return;
+  }
+  $("warn").classList.remove("show");
+  const names = st.memberNames?.[PID] || ["Miembro 1","Miembro 2"];
+  $("nombre").textContent = names[MEM]; shrink($("nombre"), 24, 12, 70);
+  $("pareja").textContent = pair.name;
+  $("companero").textContent = "con " + names[1-MEM];
+
+  /* fase y ronda */
+  const total = Logic.totalRounds(st);
+  const F = {setup:"PREPARACIÓN", draft:`DRAFT · ${st.draftRound||1}/6`, cards:`CARTAS · R${st.round}`, reveal:`REVELACIÓN · R${st.round}`,
+             ready:st.round?`RONDA ${st.round} TERMINADA`:"DRAFT TERMINADO", battle:`RONDA ${st.round}/${total} · COMBATE`, finished:"FIN DE LA JORNADA"};
+  $("fase").textContent = F[st.phase] || st.phase;
+
+  /* datos de la liga */
+  const tab = Logic.standings(st); const pos = tab.findIndex(r => r.id === PID); const me = tab[pos] || {w:0,l:0};
+  const nextR = st.phase === "battle" ? st.round : st.round + 1;
+  const m = (st.schedule?.[nextR-1]?.matches || []).find(x => x.a === PID || x.b === PID);
+  const bye = st.schedule?.[nextR-1]?.bye === PID;
+  const rival = m ? Logic.pairName(st, m.a === PID ? m.b : m.a) : bye ? "Descansa" : "—";
+  const started = !["setup","draft"].includes(st.phase);
+  const rows = [
+    ["Posición", started ? `${pos+1}.º de ${st.pairs.length}` : "—"],
+    ["Récord", started ? `${me.w}V · ${me.l}D` : "—"],
+    ["Ronda", st.round ? `${st.round} de ${total}` : "—"],
+    [st.phase === "battle" ? "Rival" : "Próx. rival", st.phase === "finished" ? "—" : rival],
+  ];
+  $("datos").innerHTML = rows.map(([a,b]) => `<div class="row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("");
+
+  /* equipo: en el draft solo se sabe cuántos lleva (no cuáles) */
+  let team = [];
+  try { team = st.phase === "battle" ? Logic.effectiveTeam(st, PID, st.round) : (st.teams?.[PID] || []); } catch { team = st.teams?.[PID] || []; }
+  const n = st.phase === "draft" ? (st.progress?.[PID] || 0) : team.length;
+  const key = st.phase + "|" + n + "|" + team.map(s => s.bankId + (s.benched?"o":"") + (s.legend?"l":"")).join(",");
+  const prev = lastTeam; lastTeam = key;
+  const html = [];
+  for(let i=0;i<6;i++){
+    const s = team[i];
+    const anim = prev && prev !== key && i === n-1 ? " new" : "";
+    if(s){
+      const url = Logic.spriteUrl(s.dex);
+      html.push(`<div class="slot${s.benched?" out":""}${s.legend?" leg":""}${anim}">${s.benched?`<span class="tagx" style="--c:var(--red)">FUERA</span>`:s.legend?`<span class="tagx" style="--c:var(--yellow)">LEGEND.</span>`:""}${url?`<img src="${url}" alt="">`:"<span></span>"}<span class="nm" style="${s.species.length>12?"font-size:20px":s.species.length>9?"font-size:23px":""}">${esc(s.species)}</span></div>`);
+    } else if(i < n){
+      html.push(`<div class="slot hidden${anim}"><span class="q">?</span><span class="nm" style="color:var(--cyan)">Elegido</span></div>`);
+    } else {
+      html.push(`<div class="slot empty"><span class="nm">${st.phase==="draft"?"…":"—"}</span></div>`);
+    }
+  }
+  $("slots").innerHTML = html.join("");
+}
+
+/* conexión: pregunta al servidor cada 2 segundos (solo datos públicos) */
+let raw = "";
+async function poll(){
+  try{
+    const r = await fetch("/api/state", {cache:"no-store"}); if(!r.ok) throw 0;
+    const t = await r.text(); $("dot").classList.remove("off"); $("live").textContent = "EN DIRECTO";
+    if(t !== raw){ raw = t; render(JSON.parse(t).state); }
+  }catch{ $("dot").classList.add("off"); $("live").textContent = "SIN CONEXIÓN"; }
+}
+poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>

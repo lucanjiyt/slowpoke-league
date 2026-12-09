@@ -311,6 +311,9 @@ function viewPlayer(){
     ${showTeam?`<div class="panel"><span class="eyebrow">Vuestro equipo · ${team.length}/6</span>
       ${team.length?`<div class="team6">${team.map(s=>monCard(s)).join("")}</div>`:`<p class="muted">Vuestro equipo aparecerá aquí durante el draft.</p>`}</div>`:""}
     <div class="panel standings-solo"><span class="eyebrow">Clasificación</span>${standingsTable(st)}</div>
+    <div class="panel"><span class="eyebrow">Overlay para tu directo</span>
+      <p class="small">En OBS: Fuentes → + → <b>Navegador</b>, pega este enlace (sin marcar «Archivo local»), 1920 × 1080, y ponlo encima de todo. Debajo: la captura de la ventana en x 32, y 104, tamaño 1408 × 792, y la cámara en x 1472, y 104, tamaño 416 × 234. Muestra tu nombre y vuestro equipo, pero durante el draft no enseña qué habéis elegido.</p>
+      <div class="row"><input type="text" id="myOverlay" readonly value="${esc(overlayUrl(pid,me))}" style="flex:1;min-width:0"><button class="btn sm" data-act="copy" data-target="myOverlay">Copiar</button><a class="btn sm" href="${esc(overlayUrl(pid,me))}&guia=1" target="_blank" rel="noopener">Ver con guía</a></div></div>
     </main>`;
 }
 
@@ -401,6 +404,14 @@ function streamLink(st){
     <p class="small">Añade esta dirección como <b>fuente de navegador</b> en OBS (1920×1080). Muestra el draft en directo y las cartas a medida que se revelan. No se la pases a los participantes.</p>
     <div class="row"><input type="text" id="streamUrl" readonly value="${esc(url)}" style="flex:1;min-width:0"><button class="btn sm" data-act="copy" data-target="streamUrl">Copiar</button><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a></div></div>`;
 }
+const overlayUrl = (pid,m) => `${location.origin}/overlay.html?pareja=${pid}&miembro=${m+1}`;
+function overlayLinks(st){
+  return `<div class="panel"><span class="eyebrow">Overlays para los directos</span>
+    <p class="small">Cada participante pone su enlace en OBS como <b>fuente de navegador</b> de 1920×1080, encima de la captura y la cámara. Muestra su nombre, su pareja, su equipo y la clasificación en directo. Solo enseña lo público: durante el draft no se ve qué Pokémon han elegido. Si se añade <code>&amp;guia=1</code> al enlace, salen los huecos marcados para colocar la captura y la cámara.</p>
+    <div class="scroll"><table><tbody>${st.pairs.map(p=>[0,1].map(m=>`<tr><td>${esc(p.name)}</td><td>${esc(mName(st,p.id,m))}</td>
+      <td style="width:100%"><input type="text" id="ov-${p.id}-${m}" readonly value="${esc(overlayUrl(p.id,m))}" style="width:100%"></td>
+      <td style="white-space:nowrap"><button class="btn sm" data-act="copy" data-target="ov-${p.id}-${m}">Copiar</button> <a class="btn sm" href="${esc(overlayUrl(p.id,m))}&guia=1" target="_blank" rel="noopener">Ver</a></td></tr>`).join("")).join("")}</tbody></table></div></div>`;
+}
 const turnAdmin = (st,p,dis) => `<span class="small">Elige: <b>${esc(mName(st,p.id,st.turn?.[p.id]??0))}</b></span> <button class="btn sm" data-act="passTurn" data-p="${p.id}" ${dis}>Pasar turno</button>`;
 function adminControl(st){
   const dis=ui.busy?"disabled":"";
@@ -477,6 +488,7 @@ function adminControl(st){
     <div class="panel"><span class="eyebrow">Clasificación</span>${standingsTable(st)}</div>
     <div class="panel"><span class="eyebrow">Lo último</span>${logList(st,12)}</div></div>
     ${streamLink(st)}
+    ${overlayLinks(st)}
     <div class="panel"><span class="eyebrow">Zona peligrosa</span>
       <p class="small">Reiniciar borra equipos, resultados, cartas y registro. Se mantienen las parejas, los miembros, los códigos, quién está dentro y el banco. Apunta antes la clasificación si la necesitas.</p>
       <div class="row">${ui.confirmReset?`<button class="btn danger" data-act="reset" ${dis}>Sí, reiniciar el evento</button><button class="btn" data-act="cancelReset">Cancelar</button>`:`<button class="btn danger" data-act="askReset" ${dis}>Reiniciar evento</button>`}</div></div>`;
