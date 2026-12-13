@@ -113,6 +113,13 @@ function rosterList(st,pid,size="xs"){
   if(!team.length) return `<p class="muted small">Sin Pokémon todavía.</p>`;
   return `<div class="roster">${team.map(s=>`<div class="slot${s.legend?" leg":""}">${sprite(s,size)}<b title="${esc(s.species)}">${esc(nickOf(s))}</b>${s.benched?`<span class="benched">FUERA</span>`:s.legend?`<span class="small" style="color:var(--yellow)">Legendario</span>`:`<span class="small muted">${esc(itemLabel(s.item))}</span>`}</div>`).join("")}</div>`;
 }
+/* Versión compacta para el stream con muchas parejas: solo sprite y mote */
+function rosterMini(st,pid){
+  const round=st.phase==="battle"?st.round:null;
+  const team=round?effectiveTeam(st,pid,round):(st.teams?.[pid]||[]);
+  if(!team.length) return `<p class="muted small">Sin Pokémon todavía.</p>`;
+  return `<div class="mini-roster">${team.map(s=>`<div class="mini${s.benched?" out":""}${s.legend?" leg":""}" title="${esc(monLabel(s))}">${sprite(s,"sm")}<span>${esc(nickOf(s))}</span></div>`).join("")}</div>`;
+}
 function pips(n){ return `<div class="pips" aria-label="${n} de 6">${Array.from({length:6},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div>`; }
 function cardTile(o, i, opts={}){
   const c=CARDS[o.card]; if(!c) return "";
@@ -490,6 +497,9 @@ function adminControl(st){
     <div class="panel"><span class="eyebrow">Lo último</span>${logList(st,12)}</div></div>
     ${streamLink(st)}
     ${overlayLinks(st)}
+    <div class="panel"><span class="eyebrow">Overlay de la organización</span>
+      <p class="small">Pantalla + dos cámaras, con la clasificación y los combates en directo. En OBS: fuente de navegador 1920×1080 encima de todo. Debajo: pantalla en x 32, y 104 (1408×792); cámara 1 en x 1472, y 104; cámara 2 en x 1472, y 376 (las dos de 416×234).</p>
+      <div class="row"><input type="text" id="ovOrg" readonly value="${esc(location.origin+"/overlay-org.html")}" style="flex:1;min-width:0"><button class="btn sm" data-act="copy" data-target="ovOrg">Copiar</button><a class="btn sm" href="/overlay-org.html?guia=1" target="_blank" rel="noopener">Ver con guía</a></div></div>
     <div class="panel"><span class="eyebrow">Zona peligrosa</span>
       <p class="small">Reiniciar borra equipos, resultados, cartas y registro. Se mantienen las parejas, los miembros, los códigos, quién está dentro y el banco. Apunta antes la clasificación si la necesitas.</p>
       <div class="row">${ui.confirmReset?`<button class="btn danger" data-act="reset" ${dis}>Sí, reiniciar el evento</button><button class="btn" data-act="cancelReset">Cancelar</button>`:`<button class="btn danger" data-act="askReset" ${dis}>Reiniciar evento</button>`}</div></div>`;
@@ -564,7 +574,8 @@ function viewStream(){
       ${centre}
       <div class="panel"><span class="eyebrow">En directo</span>${logList(st,14,"feed")}</div>
     </div>
-    <div class="rosters" style="--cols:${st.pairs.length<=5?st.pairs.length:Math.ceil(st.pairs.length/2)}">${st.pairs.map(p=>`<div class="panel"><h3>${esc(p.name)}</h3>${rosterList(st,p.id,"sm")}</div>`).join("")}</div>
+    ${(()=>{ const n=st.pairs.length, compact=n>5;
+      return `<div class="rosters${compact?" compact":""}" style="--cols:${n};--sc:${n<=6?3:2}">${st.pairs.map(p=>`<div class="panel"><h3>${esc(p.name)}</h3>${compact?rosterMini(st,p.id):rosterList(st,p.id,"sm")}</div>`).join("")}</div>`; })()}
   </main>`;
 }
 
